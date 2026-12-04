@@ -21,7 +21,7 @@ vd <- vector("list", num_instances)
 
 # Loop over instance files
 for (i in 1:num_instances) {
-  file_path <- paste0("/Users/niyati/Projects:Codes/PhD-Compute/R code/TestPrblms/Ising/n_vars=24/instance_", i, ".RData")
+  file_path <- paste0("/Users/niyati/Projects:Codes/VaR-CBO/TestPrblms/Ising/ising_n_vars=24/instance_", i, ".RData")
   vd[[i]] <- readRDS(file_path)
 }
 
@@ -143,18 +143,24 @@ best_plot <- ggplot(best_results, aes(x = row, y = best_y, color = method)) +
 # ============================================================
 # --- CI Grid Plot (mean y with ribbon) — one panel per method
 # ============================================================
-methods <- names(summary_list)
+# Pre-compute all CI data frames once
+ci_dfs <- lapply(seq_along(methods), function(i) {
+  get_mean_df(summary_list[[i]], methods[i])
+})
+
+# Shared y-limits across all panels, forced to include 0
+y_lim_ci <- range(c(0, unlist(lapply(ci_dfs, function(d) c(d$ci_lower, d$ci_upper)))))
 
 ci_plots <- lapply(seq_along(methods), function(i) {
-  method_name <- methods[i]
-  method_data <- summary_list[[i]]
-  df <- get_mean_df(method_data, method_name)
+  df <- ci_dfs[[i]]
   
   ggplot(df, aes(x = row, y = mean_y)) +
+    geom_hline(yintercept = 0, colour = "grey40", linewidth = 0.3) +   # explicit zero line
     geom_line(color = cb_palette[i], size = 0.6) +
     geom_ribbon(aes(ymin = ci_lower, ymax = ci_upper),
                 fill = cb_palette[i], alpha = 0.2) +
-    labs(title = method_name, x = "Iteration", y = "Mean y") +
+    coord_cartesian(ylim = y_lim_ci) +                                  # same axis for all
+    labs(title = methods[i], x = "Iteration", y = "Mean y") +
     theme_minimal(base_size = 9) +
     theme(
       plot.title       = element_text(size = 9, face = "bold", hjust = 0.5),
@@ -164,8 +170,6 @@ ci_plots <- lapply(seq_along(methods), function(i) {
       panel.grid.major = element_line(linewidth = 0.2, colour = "grey85")
     )
 })
-
-ci_grid_plot <- wrap_plots(ci_plots, ncol = 3)
 
 ggsave(
   filename = "/Users/niyati/Projects:Codes/PhD-Compute/R code/TestPrblms/Ising/n_vars=24/ci_plots_grid_ins10_ising.pdf",
@@ -205,16 +209,22 @@ get_cummin_df <- function(method_list, method_name) {
   )
 }
 
+cummin_dfs <- lapply(seq_along(methods), function(i) {
+  get_cummin_df(summary_list[[i]], methods[i])
+})
+
+y_lim_cummin <- range(c(0, unlist(lapply(cummin_dfs, function(d) c(d$ci_lower, d$ci_upper)))))
+
 cummin_plots <- lapply(seq_along(methods), function(i) {
-  method_name <- methods[i]
-  method_data <- summary_list[[i]]
-  df <- get_cummin_df(method_data, method_name)
+  df <- cummin_dfs[[i]]
   
   ggplot(df, aes(x = row, y = mean_y)) +
+    geom_hline(yintercept = 0, colour = "grey85", linewidth = 0.3) +
     geom_line(color = cb_palette[i], size = 0.6) +
     geom_ribbon(aes(ymin = ci_lower, ymax = ci_upper),
                 fill = cb_palette[i], alpha = 0.2) +
-    labs(title = method_name, x = "Iteration", y = "Best Objective Value") +
+    coord_cartesian(ylim = y_lim_cummin) +
+    labs(title = methods[i], x = "Iteration", y = "Best Objective Value") +
     theme_minimal(base_size = 9) +
     theme(
       plot.title       = element_text(size = 9, face = "bold", hjust = 0.5),
@@ -225,7 +235,7 @@ cummin_plots <- lapply(seq_along(methods), function(i) {
     )
 })
 
-cummin_grid_plot <- wrap_plots(cummin_plots, ncol = 3) +
+cummin_grid_plot <- wrap_plots(cummin_plots, ncol = 2) +
   plot_annotation(
     title = "Optimisation traces of methods",
     theme = theme(
@@ -234,11 +244,11 @@ cummin_grid_plot <- wrap_plots(cummin_plots, ncol = 3) +
   )
 
 ggsave(
-  filename = "/Users/niyati/Projects:Codes/PhD-Compute/R code/TestPrblms/Ising/n_vars=24/cummin_ci_plots_grid_ins10_ising.pdf",
+  filename = "/Users/niyati/Projects:Codes/VaR-CBO/TestPrblms/Ising/cummin_ci_plots_grid_ins10_ising_1.pdf",
   plot     = cummin_grid_plot,
   device   = cairo_pdf,
-  width    = 11,
-  height   = 6,
+  width    = 7,
+  height   = 9,
   units    = "in",
   dpi      = 1200,
   bg       = "white"
